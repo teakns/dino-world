@@ -1038,12 +1038,12 @@
   var LAMPS = {
     side: [['head',583,165,8],['tail',53,190,6]],
     front:[['head',280,164,9],['head',341,164,9],['spot',239,166,8],['spot',382,166,8],['spot',254,30,8],['spot',366,30,8],['amber',292,52,4],['amber',311,52,4],['amber',330,52,4]],
-    back: [['tail',214,191,7],['tail',396,191,7],['rev',228,191,7],['amber',411,191,6],['amber',312,45,6]],
+    back: [['tail',214,191,7],['tail',396,191,7],['rev',228,191,7],['amber',214,191,7],['amber',411,191,6],['amber',312,45,6]],
     f34:  [['head',428,164,9],['spot',486,170,7],['spot',514,170,7],['spot',310,28,6],['spot',390,36,6],['amber',350,57,5]],
     v60:  [['head',428,166,9],['spot',480,172,7],['spot',513,172,7],['spot',310,28,7],['spot',386,36,7],['amber',336,54,4],['amber',359,55,5]],
-    r34:  [['tail',190,188,7],['amber',201,187,6],['tail',74,183,5],['rev',84,188,5],['amber',139,46,5]],
-    v120: [['tail',144,186,7],['amber',152,187,6],['amber',124,47,5]],
-    v150: [['tail',237,187,7],['amber',249,188,6],['amber',173,43,5]]
+    r34:  [['tail',190,188,7],['amber',201,187,6],['tail',75,186,6],['amber',75,186,6],['rev',84,189,5],['amber',139,46,5]],
+    v120: [['tail',144,186,7],['amber',152,187,6],['tail',67,187,4],['amber',67,187,4],['amber',124,47,5]],
+    v150: [['tail',237,187,7],['amber',249,188,6],['tail',99,185,6],['amber',99,185,6],['rev',110,185,6],['amber',173,43,5]]
   };
   var LP = { horn:0, forced:false, brake:0, was:false, view:'', els:[], tg:0 }, lampsEl = null; window.__lp = LP;
   function toggleLights(){ var n = performance.now(); if (n - LP.tg < 300) return; LP.tg = n; LP.forced = !LP.forced; try { envToast(LP.forced ? '전조등 켜짐' : '전조등 자동 (밤·비·흐림에 켜져요)'); } catch (err) {} }
@@ -1062,7 +1062,7 @@
       var tgt = 0;
       if (L.t === 'head') tgt = flash ? 1 : (headOn ? 0.72 : 0);
       else if (L.t === 'spot') tgt = flash ? 1 : (headOn ? 0.45 : 0);
-      else if (L.t === 'tail') tgt = Math.max(headOn ? 0.4 : 0, (LP.brake > 0) ? 0.95 : 0, rev ? 0.5 : 0);
+      else if (L.t === 'tail') tgt = Math.max(headOn ? 0.4 : 0, (LP.brake > 0) ? 0.95 : 0, rev ? 0.5 : 0, flash ? 0.95 : 0);
       else if (L.t === 'rev') tgt = rev ? 0.95 : 0;
       else if (L.t === 'amber') tgt = flash ? 1 : 0;
       L.o += (tgt - L.o) * Math.min(1, dt * 14); L.el.style.opacity = L.o < 0.01 ? '0' : L.o.toFixed(2);
