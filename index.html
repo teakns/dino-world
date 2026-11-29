@@ -162,6 +162,8 @@
   /* ---------- 풍경과 배경 동물 ---------- */
   #actors{position:absolute; inset:0; z-index:3; pointer-events:none; transition:filter 1.4s ease}
   .amb{position:absolute; left:0; top:0; pointer-events:none; will-change:transform; display:none}
+  .bump{animation:bumpk .2s ease-out}@keyframes bumpk{0%{transform:translate(0,0)}25%{transform:translate(3px,2px)}50%{transform:translate(-3px,-1px)}75%{transform:translate(2px,0)}100%{transform:translate(0,0)}}
+  img.plant{position:absolute; left:0; top:0; pointer-events:none; display:none; user-select:none; -webkit-user-drag:none; contain:layout paint style}
   .amb video{position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent}
   #envFx{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4}
   #envVig{position:absolute; inset:0; pointer-events:none; z-index:4; opacity:0; background:radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,.78) 100%)}
@@ -1182,9 +1184,101 @@
     if (want && want !== 'plain' && SCENEDEF[want]) setTimeout(function(){ setScene(want, true); }, 400); })();
   window.__scene = { set: setScene };
 
+
+  /* ---------- 부딪힘: 트럭·공룡·동물은 서로 통과하지 않아요 ---------- */
+  var COLL = { truck:2.3, tri:2.3, anky:2.1, edmo:3.1, trex:3.4, ptero:0, boreal:1.5, basil:0.55, apalone:0.4, frog:0.15, didel:0.4, alpha:0.22, menis:0.28, cimol:0.14 };      // 몸을 둥글게 감싼 반지름(m)
+  var COLLSTATE = { on:true, cd:0, bumps:0 };
+  function collR(sp, small){ var r = COLL[sp]; if (r == null) r = 1; return r * (small ? (AMB.big || 1) : 1); }
+  var bumpAudio = null;
+  function bumpFx(heavy){
+    stage.classList.remove('bump'); void stage.offsetWidth; stage.classList.add('bump'); setTimeout(function(){ stage.classList.remove('bump'); }, 220);
+    try { var c = bumpAudio || (bumpAudio = new (window.AudioContext || window.webkitAudioContext)()), t = c.currentTime, n = Math.floor(c.sampleRate * 0.16), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), i;
+      for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.5); var src = c.createBufferSource(); src.buffer = b; var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = heavy ? 260 : 420; var g = c.createGain(); g.gain.value = heavy ? 0.5 : 0.3; src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); } catch (err) {}
+  }
+  function collide(dt){
+    if (!COLLSTATE.on || !st) return;
+    COLLSTATE.cd = Math.max(0, COLLSTATE.cd - dt);
+    var pr = (st.air >= 0.5 || st.alt > 1.5) ? 0 : collR(SP_ID, false), pm = pr * pr, list = [], i, j, a, e, d, dx, dz, n, pen, min, shareP, shareE, hit = false, hitHeavy = false;
+    for (i = 0; i < AMB.list.length; i++){
+      a = AMB.list[i]; if (!AMB.on || !a.ready || a.hidden || a.d.kind === 'fly') continue;
+      var r = collR(a.d.sp, a.d.small); if (r <= 0) continue;
+      list.push({ a:a, r:r, fixed:(a.d.kind === 'graze' || a.d.kind === 'ext'), m:r * r });
+    }
+    for (var it = 0; it < 2; it++){
+      if (pr > 0) for (i = 0; i < list.length; i++){                         // 나 ↔ 동물
+        e = list[i]; dx = st.wx - e.a.x; dz = st.wz - e.a.z; d = Math.hypot(dx, dz); min = pr + e.r; if (d >= min) continue;
+        if (d < 1e-4){ dx = 1; dz = 0; d = 1; } n = { x:dx / d, z:dz / d }; pen = min - d;
+        shareP = e.fixed ? 1 : e.m / (pm + e.m); shareE = e.fixed ? 0 : pm / (pm + e.m);
+        st.wx += n.x * pen * shareP; st.wz += n.z * pen * shareP; e.a.x -= n.x * pen * shareE; e.a.z -= n.z * pen * shareE;
+        if (!e.fixed && e.a.d.kind === 'walk' && (e.a.turnT || 0) <= 0){ e.a.dir = -e.a.dir; e.a.turnT = 1.0; }
+        if (pen > 0.04 && e.r >= 0.9){ hit = true; if (e.r >= 1.8) hitHeavy = true; }
+      }
+      for (i = 0; i < list.length; i++) for (j = i + 1; j < list.length; j++){  // 동물 ↔ 동물
+        var A = list[i], B = list[j]; if (A.fixed && B.fixed) continue; dx = A.a.x - B.a.x; dz = A.a.z - B.a.z; d = Math.hypot(dx, dz); min = A.r + B.r; if (d >= min) continue;
+        if (d < 1e-4){ dx = 1; dz = 0; d = 1; } n = { x:dx / d, z:dz / d }; pen = min - d;
+        shareP = A.fixed ? 0 : (B.fixed ? 1 : B.m / (A.m + B.m)); shareE = B.fixed ? 0 : (A.fixed ? 1 : A.m / (A.m + B.m));
+        A.a.x += n.x * pen * shareP; A.a.z += n.z * pen * shareP; B.a.x -= n.x * pen * shareE; B.a.z -= n.z * pen * shareE;
+        [A, B].forEach(function(q){ if (!q.fixed && q.a.d.kind === 'walk' && (q.a.turnT || 0) <= 0){ q.a.dir = -q.a.dir; q.a.turnT = 1.0; } });
+      }
+    }
+    for (i = 0; i < list.length; i++) if (list[i].a.turnT) list[i].a.turnT = Math.max(0, list[i].a.turnT - dt);
+    if (hit && COLLSTATE.cd <= 0){ COLLSTATE.cd = 0.8; COLLSTATE.bumps++; bumpFx(hitHeavy); }
+  }
+
   /* 배경 동물: 영상은 화면이 다 열린 뒤에 천천히 받아요 */
-  window.__GAME_MODE = /[?&]game=1/.test(location.search);                              // 게임 모드: 모든 동물을 보여 줘요
+  window.__GAME_MODE = /[?&]game=[12]/.test(location.search);                              // 게임 모드: 모든 동물을 보여 줘요
   var IS_TOUCH_AMB = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || /[?&]touch=1/.test(location.search);
+
+  /* ---------- 식물: 고사리와 속새 덤불 (백악기에는 지금 같은 풀밭이 없었어요) ---------- */
+  var PLANT_DEF = [["plant_01.png", 286, 161, 1.0], ["plant_02.png", 265, 184, 0.95], ["plant_03.png", 256, 187, 1.05], ["plant_04.png", 224, 183, 0.85], ["plant_05.png", 192, 104, 0.5], ["plant_06.png", 211, 129, 0.55], ["plant_07.png", 266, 135, 0.75], ["plant_08.png", 264, 152, 0.7], ["plant_09.png", 267, 91, 0.7]];        // [파일, 가로, 세로, 실제 높이(m)]
+  var PLANTS = { on:true, list:[], started:false };
+  try { if (localStorage.getItem('dinoPlants') === '0') PLANTS.on = false; } catch (err) {}
+  chkAmb.parentNode.insertAdjacentHTML('afterend', '<label style="display:block"><input type="checkbox" id="chkPlants"> 🌿 고사리·속새 덤불 보이기</label>');
+  (function(){ var c = document.getElementById('chkPlants'); c.checked = PLANTS.on; c.addEventListener('change', function(){ PLANTS.on = c.checked; try { localStorage.setItem('dinoPlants', PLANTS.on ? '1' : '0'); } catch (err) {} c.blur(); }); })();
+  function plantSpots(){
+    var seed = 20261129, out = [], i, j;
+    function rnd(){ seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+    var homes = [[-7, 9], [6, 8], [2.5, 6], [-3.5, 5], [11, 11], [-11, 12], [8, 14], [-5, 15], [0, 0]];                // 작은 동물 집과 출발점 둘레는 비워 둬요
+    function free(x, z){ for (var h = 0; h < homes.length; h++) if (Math.hypot(x - homes[h][0], z - homes[h][1]) < (h === homes.length - 1 ? 5 : 3.2)) return false; return true; }
+    function add(x, z, sc, k){ if (free(x, z)) out.push({ x:x, z:z, s:sc, k:(k == null ? Math.floor(rnd() * PLANT_DEF.length) : k), f:(rnd() < 0.5 ? 1 : -1) }); }
+    [[24, 26, 24], [-22, 24, 24]].forEach(function(g){                                                      // 풀을 뜯는 공룡 둘레: 고사리가 빙 둘러 우거져요
+      for (i = 0; i < g[2]; i++){
+        var a = i / g[2] * Math.PI * 2 + rnd() * 0.5, r = 1.6 + rnd() * 4.2, sc = 1.4 + rnd() * 0.9;
+        if (Math.sin(a) < -0.25){ if (rnd() < 0.55) continue; sc *= 0.55; r += 0.8; }                // 카메라 쪽(앞)은 덜 우거지게: 공룡의 다리가 가려지지 않도록
+        add(g[0] + Math.cos(a) * r, g[1] + Math.sin(a) * r * 0.85, sc);
+      }
+    });
+    var centers = [[-12, 20], [16, 6], [-4, 34], [36, 18], [-36, 12], [10, 44], [-26, 42], [24, 36], [-1, 26], [42, 42], [-44, 30], [4, 60], [-18, 8], [28, 52], [-30, 56], [-8, 48], [18, 22], [-20, 32], [8, 28], [-38, 48], [48, 28], [0, 72]];
+    centers.forEach(function(cn){
+      var n = 10 + Math.floor(rnd() * 6); for (j = 0; j < n; j++){ var a = rnd() * Math.PI * 2, r = 0.8 + rnd() * 6.8; add(cn[0] + Math.cos(a) * r, cn[1] + Math.sin(a) * r, 1.1 + rnd() * 0.9); }
+    });
+    for (i = 0; i < 70; i++) add(-62 + rnd() * 124, 6 + rnd() * 80, 0.9 + rnd() * 0.7);                   // 사이사이에 낱개로도 심어요
+    if (IS_TOUCH_AMB) out = out.filter(function(_, n){ return n % 5 < 3; });                                  // 태블릿·폰은 60%만 (가벼운 화면을 위해)
+    return out;
+  }
+  function plantsStart(){
+    if (PLANTS.started) return; PLANTS.started = true;
+    plantSpots().forEach(function(p){
+      var d = PLANT_DEF[p.k], el = document.createElement('img'); el.className = 'plant'; el.src = d[0]; el.alt = ''; el.draggable = false;
+      el.style.width = d[1] + 'px'; el.style.height = d[2] + 'px'; el.style.transformOrigin = '50% 100%'; actorsEl.insertBefore(el, dino);
+      PLANTS.list.push({ el:el, x:p.x, z:p.z, h:d[3] * p.s, nw:d[1], nh:d[2], flip:p.f, shown:false, tx:-9999, ty:-9999, k:0, zi:-1, op:-1 });
+    });
+  }
+  /* 가볍게: 크기는 처음 한 번만 정하고, 움직일 때만 위치(transform) 한 가지를 바꿔요 */
+  function plantFrame(W, H, fx, fz){
+    var i, p, dep, f0, f1, ah, k, tx, ty, zi, op, mul;
+    for (i = 0; i < PLANTS.list.length; i++){
+      p = PLANTS.list[i]; dep = (p.x - camera.position.x) * fx + (p.z - camera.position.z) * fz; mul = (p.mul == null ? 1 : p.mul);
+      if (!PLANTS.on || dep < 3 || dep > 125 || mul <= 0.02){ if (p.shown){ p.el.style.display = 'none'; p.shown = false; } continue; }
+      f0 = proj(p.x, 0, p.z, W, H); f1 = proj(p.x, p.h * mul, p.z, W, H); ah = Math.max(2, f0.y - f1.y); k = ah / p.nh;
+      if (f0.x < -ah * 3 || f0.x > W + ah * 3 || f0.y < -ah * 0.2 || f0.y > H + ah){ if (p.shown){ p.el.style.display = 'none'; p.shown = false; } continue; }
+      if (!p.shown){ p.el.style.display = 'block'; p.shown = true; p.tx = -9999; p.zi = -1; p.op = -1; }
+      tx = f0.x - p.nw / 2; ty = f0.y - p.nh + ah * 0.06;
+      if (Math.abs(tx - p.tx) > 0.4 || Math.abs(ty - p.ty) > 0.4 || Math.abs(k - p.k) > 0.004){ p.tx = tx; p.ty = ty; p.k = k; p.el.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + (p.flip * k).toFixed(3) + ',' + k.toFixed(3) + ')'; }
+      zi = Math.max(1, Math.min(1000, Math.round(600 - dep * 6) + 1)); if (zi !== p.zi){ p.zi = zi; p.el.style.zIndex = zi; }
+      op = Math.max(0.55, 1 - Math.max(0, dep - 70) / 90); op = Math.round(Math.min(op, Math.max(0, (dep - 3) / 5)) * 20) / 20; if (op !== p.op){ p.op = op; p.el.style.opacity = op; }
+    }
+  }
   var AMBDEF = [
     { sp:'boreal', file:'boreal_side_walk.webm', kind:'walk', view:'side', lat:7, dep:9, wander:6, speed:0.45, rate:0.9 },
     { sp:'basil', file:'basil_side_walk.webm', kind:'walk', view:'side', lat:-6, dep:8, wander:4, speed:0.18, rate:0.8, small:true },
@@ -1203,10 +1297,13 @@
     { sp:'ptero', file:'ptero_f_side_flap.webm', kind:'fly', view:'f_side', lat:95, dep:62, alt:27, speed:6.5, rate:0.75, dir:-1, desk:true }
   ];
   function ambStart(){
+    plantsStart();
     if (AMB.started) return; AMB.started = true;
     var list = AMBDEF.filter(function(d){ return !(IS_TOUCH_AMB && d.desk && !window.__GAME_MODE); });
-    list.forEach(function(d, i){
-      var spc = SPECIES[d.sp]; if (!spc || !spc.FOOT || spc.FOOT[d.view] == null) return;
+    list.forEach(function(d, i){ ambMake(d, i); });
+  }
+  function ambMake(d, i){
+      var spc = SPECIES[d.sp]; if (!spc || !spc.FOOT || spc.FOOT[d.view] == null) return null;
       var el = document.createElement('div'); el.className = 'amb';
       var v = document.createElement('video'); v.muted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.loop = true; v.preload = 'auto'; v.playbackRate = d.rate || 1;
       v.style.top = ((FOOT_REF - spc.FOOT[d.view]) * 100) + '%'; v.style.transformOrigin = '50% ' + (spc.FOOT[d.view] * 100) + '%'; v.style.transform = 'scale(' + spc.SCALE[d.view] + ')';
@@ -1215,8 +1312,7 @@
       var a = { d:d, el:el, v:v, ready:false, shown:false, hd:spc.hd, refH:spc.refH, y:d.alt || 0, dir:(d.dir || (i % 2 ? -1 : 1)), flip:(d.flip || 1), wait:0, hidden:false };
       a.x = fwd0[0] * d.dep + rgt0[0] * d.lat; a.z = fwd0[1] * d.dep + rgt0[1] * d.lat; a.hx = a.x; a.hz = a.z;
       v.addEventListener('loadeddata', function(){ a.ready = true; try { v.currentTime = Math.random() * (v.duration || 2); } catch (err) {} });
-      v.src = d.file; AMB.list.push(a);
-    });
+      v.src = d.file; AMB.list.push(a); return a;
   }
   var ambWait = setInterval(function(){ if (loading.style.display === 'none'){ clearInterval(ambWait); setTimeout(ambStart, 2500); } }, 500);
 
@@ -1276,9 +1372,10 @@
     var dd = (st.wx - camera.position.x) * fx + (st.wz - camera.position.z) * fz;
     dino.style.zIndex = Math.max(1, Math.min(1000, Math.round(600 - dd * 6)));
     ambFrame(dt, W, H, fx, fz, rx, rz);
+    plantFrame(W, H, fx, fz);
     if (window.__gameFrame) window.__gameFrame(dt, W, H, fx, fz, rx, rz);
   }
-  window.__world = { AMB: AMB, cam: cam, camera: camera, st: st, SPECIES: SPECIES, env: function(){ return envKey; }, setEnv: function(k){ setEnv(k); } };
+  window.__world = { AMB: AMB, cam: cam, camera: camera, st: st, SPECIES: SPECIES, scene: function(){ return scene; }, ENVU: ENVU, collide: function(){ return COLLSTATE; }, COLL: function(){ return COLL; }, proj: proj, spawn: function(d){ return ambMake(d, AMB.list.length); }, shadow: function(){ return shadowGroup; }, plants: PLANTS, env: function(){ return envKey; }, setEnv: function(k){ setEnv(k); } };
   if (window.__GAME_MODE){ var gsc = document.createElement('script'); gsc.src = 'game.js'; document.head.appendChild(gsc); }
   window.__env = { AMB: AMB, set: setEnv, list: function(){ return AMB.list; } };
 
@@ -1368,6 +1465,7 @@
       }
     }
 
+    try { collide(dt); } catch (err) { if (window.console && !window.__colErr){ window.__colErr = 1; console.warn('collide', err); } }
     if (renderer){
       // 카메라는 공룡을 부드럽게 따라가며, 마우스로 돌린 방향을 유지합니다
       var k = Math.min(1, dt * 5);
@@ -1375,6 +1473,7 @@
       cam.tx += (st.wx - cam.tx) * k; cam.tz += (st.wz - cam.tz) * k;
       camera.position.set(cam.tx - fx * cam.dist, cam.h + cam.ty * 0.5, cam.tz - fz * cam.dist);
       camera.lookAt(cam.tx, 1.4 + cam.ty + Math.tan(cam.pitch * Math.PI / 180) * cam.dist, cam.tz);
+      if (window.__camHook) window.__camHook(dt, fx, fz);
       camera.updateMatrixWorld(true);
       skyRig.position.copy(camera.position);
       floorMesh.position.set(camera.position.x, 0, camera.position.z);
