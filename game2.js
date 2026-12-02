@@ -65,12 +65,13 @@
       (first ? '<div class="gm-story">이번에는 사파리 트럭에서 내려, <b>트리케라톱스가 되어 하루</b>를 살아 볼 거예요. 아침에는 식물을 먹고, 낮에는 물을 마시고, 오후에는 무리와 이동하고, 저녁에는 멀리 나타난 티라노사우루스를 조심해야 해요.<br>이 게임에서는 <b>아무도 다치지 않아요.</b> 힘을 합치면 위험은 지나가요!</div>' : '') +
       '<h2>탐험 등급</h2><div class="gm-tiers">' + tiers + '</div><h2>오늘의 하루</h2><ul class="gm-mlist">' + tl + '</ul>' +
       '<div class="gm-story" style="font-size:13px">조종: 방향키(터치는 왼쪽 화살표) · 먹기·마시기: <b>E 키를 꾹</b>(터치는 먹기 버튼 꾹) · 신호 보내기: <b>R 키</b>(터치는 울음 버튼) · 시점 돌리기: 마우스로 끌기</div>' +
-      '<div class="gm-foot"><button class="gm-btn gm-go" id="g2-go">하루 시작!</button><br><button class="gm-btn gm-small" id="g2-to1b">🚙 사파리로</button><button class="gm-btn gm-small" id="g2-dex">📖 탐험 일지</button></div></div>';
+      '<div class="gm-foot"><button class="gm-btn gm-go" id="g2-go">하루 시작!</button><br><button class="gm-btn gm-small" id="g2-to1b">🚙 사파리로</button><button class="gm-btn gm-small" id="g2-dex">📖 탐험 일지</button><button class="gm-btn gm-small" id="g2-to3">🔬 관찰 조사</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelectorAll('.gm-tier').forEach(function(t){ t.onclick = function(){ S().tier = t.getAttribute('data-t'); G.save(); ov.remove(); openCamp(false); }; });
     $('g2-go').onclick = function(){ ov.remove(); startDay(); };
     $('g2-to1b').onclick = function(){ location.href = 'index.html?sp=truck&game=1'; };
     $('g2-dex').onclick = function(){ G.openDex(); };
+    $('g2-to3').onclick = function(){ location.href = 'index.html?sp=truck&game=3'; };
   }
   $('g2-b-camp').onclick = function(){ if (!document.querySelector('.gm-ov')) openCamp(false); };
 

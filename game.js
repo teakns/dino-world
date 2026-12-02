@@ -1,7 +1,7 @@
 /* 백악기 사파리 탐험대 — 1단계: 관찰 탐험 (베이스캠프 · 미션 3개 · 사진 점수 · 탐험 일지) */
 (function(){
   'use strict';
-  var SAVE_KEY = 'dinoGame1', MODE = /[?&]game=2/.test(location.search) ? 2 : 1;
+  var SAVE_KEY = 'dinoGame1', MODE = parseInt((location.search.match(/[?&]game=(\d)/) || [])[1], 10) || 1;
   var BW = { tri:[590,284], edmo:[460,174], anky:[466,172], ptero:[324,186], boreal:[409,91], basil:[320,171], apalone:[427,137], frog:[246,170], didel:[414,158], alpha:[421,144], menis:[401,164], cimol:[409,121] };   // 클립 속 몸의 너비·높이(px)
   var CLS = { tri:'big', edmo:'big', anky:'big', ptero:'fly', frog:'tiny', cimol:'tiny', alpha:'tiny' };                                      // 나머지는 small
   var SIZE = { big:{ min:0.12, ideal:[0.20, 0.60], max:0.90 }, fly:{ min:0.035, ideal:[0.06, 0.35], max:0.6 }, small:{ min:0.03, ideal:[0.05, 0.45], max:0.8 }, tiny:{ min:0.02, ideal:[0.035, 0.45], max:0.8 } };   // 화면 높이에 대한 동물 키 비율
@@ -86,6 +86,7 @@
     '.gm-meter{height:14px;border-radius:8px;background:#e6d9ae;overflow:hidden;margin:6px 0 2px}.gm-meter i{display:block;height:100%;background:linear-gradient(90deg,#78b44f,#4f8a3c)}',
     '.gm-det{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.gm-pb{width:min(260px,100%);background:#efe3b8;border-radius:12px;padding:10px;box-sizing:border-box}.gm-pb img{width:100%;display:block}.gm-det dl{margin:0;flex:1 1 260px;font-size:14.5px;line-height:1.5}.gm-det dt{font-weight:700;color:#5a3d12;margin-top:6px}.gm-det dd{margin:0}.gm-ok{color:#2f6a22}.gm-gs{color:#8a5a12}',
     '@media (pointer:coarse){body.gm-photo #gm-hud{display:none}}',
+    'body.gm-m3 #gm-hud,body.gm-m3 #gm-arrow{display:none !important}',
     'body.gm-m2 #gm-hud,body.gm-m2 #gm-snap,body.gm-m2 #gm-vf,body.gm-m2 #gm-arrow,body.gm-m2 #gm-pb,body.gm-m2 #gm-zoom,body.gm-m2 #gm-exit{display:none !important}',
     '@media (max-width:700px){#gm-hud{top:40px;width:56vw}#gm-mission{font-size:12px}#gm-snap{width:64px;height:64px;font-size:26px;bottom:10px}.gm-card{padding:14px 14px}}'
   ].join('\n'); document.head.appendChild(css);
@@ -94,7 +95,7 @@
   function stars(n){ var o = ''; for (var i = 0; i < 3; i++) o += i < n ? '★' : '<s>★</s>'; return o; }
   function nearbyWorld(){ return window.__world; }
 
-  if (MODE === 2) document.body.classList.add('gm-m2');
+  if (MODE >= 2) document.body.classList.add('gm-m' + MODE);
   var hud = el('div'); hud.id = 'gm-hud'; var mission = el('div'); mission.id = 'gm-mission'; hud.appendChild(mission);
   var bar = el('div'); bar.id = 'gm-row'; bar.innerHTML = '<button id="gm-b-camp">🏕 캠프</button><button id="gm-b-dex">📖 일지 <span id="gm-dexn"></span></button><button id="gm-b-hint" style="display:none">💡 힌트</button>'; hud.appendChild(bar);
   var arrow = el('div'); arrow.id = 'gm-arrow'; arrow.innerHTML = '<span class="a"></span><span class="d"></span>';
@@ -132,7 +133,7 @@
     return { ang:ang, dist:d, words:w + (d < 20 ? ' 가까운 곳' : d < 50 ? ' 조금 먼 곳' : ' 먼 곳') };
   }
   function updateArrow(){
-    var m = cur(), W = nearbyWorld(); if (MODE === 2 || !m || !W || !W.st){ arrow.style.display = 'none'; return; }
+    var m = cur(), W = nearbyWorld(); if (MODE >= 2 || !m || !W || !W.st){ arrow.style.display = 'none'; return; }
     var cand = targetAnimals(m); if (!cand.length){ arrow.style.display = 'none'; return; }
     var best = null, bd = 1e9; cand.forEach(function(a){ var d = Math.hypot(a.x - W.st.wx, a.z - W.st.wz); if (d < bd){ bd = d; best = a; } });
     var show = m.hint === 'always' || (m.hint === 'near' && bd < 55) || (performance.now() < hintUntil);
@@ -189,7 +190,7 @@
       var info = INFO[r.sp], old = S.dex[r.sp], isNew = !old, up = old && r.stars > old.best;
       var rec = old || (S.dex[r.sp] = { best:0, n:0, beh:{} }); rec.n++; rec.best = Math.max(rec.best, r.stars); rec.beh[r.beh] = 1; if (isNew) S.stars += 0; 
       html = '<div class="gm-card"><div class="stars">' + stars(r.stars) + '</div><p><img src="dex_' + r.sp + '.png" alt=""><b>' + info.name + '</b>' + (isNew ? '<span class="gm-new">도감에 새로 등록!</span>' : (up ? '<span class="gm-new">별 갱신!</span>' : '')) + '</p><p>📸 ' + BEHNAME[r.beh] + '</p>' + (r.msg.length ? '<p>' + r.msg.join(' ') + '</p>' : '<p>완벽한 사진이에요! 👏</p>') + '</div>';
-      checkMission(r);
+      checkMission(r); if (MODE === 3 && window.__gm3) window.__gm3.onShot(r);
     }
     result.innerHTML = html; result.style.display = 'block'; clearTimeout(resultT); resultT = setTimeout(function(){ result.style.display = 'none'; }, 3600); save(); renderMission();
   }
@@ -207,7 +208,7 @@
     if (photo && /^Arrow(Up|Down|Left|Right)$/.test(e.key)){ pkeys[e.key] = true; e.preventDefault(); e.stopImmediatePropagation(); return; }          // 사진 모드에서 방향키는 트럭이 아니라 시선을 돌려요
     if (photo && (e.key === 'w' || e.key === 'W' || e.key === 'Shift')){ e.stopImmediatePropagation(); return; }
     if (e.key === 'Escape' && photo){ exitPhoto(); return; }
-    if (MODE === 1 && (e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey) takePhoto();
+    if (MODE !== 2 && (e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey) takePhoto();
   }, true);
   window.addEventListener('keyup', function(e){ if (photo && pkeys[e.key]){ pkeys[e.key] = false; e.stopImmediatePropagation(); } }, true);
   (function(){ var st = document.getElementById('stage'); if (st) st.addEventListener('wheel', function(e){ if (!photo) return; e.preventDefault(); e.stopImmediatePropagation(); setZoom(zoom * (e.deltaY > 0 ? 0.9 : 1.1)); }, { capture:true, passive:false }); })();
@@ -222,6 +223,7 @@
   };
 
   function checkMission(r){
+    if (MODE === 3) return;
     var m = cur(); if (!m) return;
     if (m.targets.indexOf(r.sp) < 0 || r.stars < m.stars) return;
     if (m.behavior && r.beh !== m.behavior) return;
@@ -235,7 +237,7 @@
   }
   function missionDone(m){
     result.style.display = 'none'; var all = !cur();
-    var ov = el('div', 'gm-ov'); ov.innerHTML = '<div class="gm-card" style="text-align:center"><h1>🎉 미션 완료!</h1><p class="gm-sub">' + m.title + '</p><p style="font-size:42px;margin:6px 0;color:#f0a81a">★★★</p>' + (all ? '<div class="gm-story"><b>1단계 관찰 탐험을 모두 마쳤어요!</b><br>사진으로 모은 증거가 탐험 일지에 쌓였어요. 일지에서 동물 카드를 눌러 \'확인된 사실\'과 \'추정\'을 비교해 보세요.<br><br>이제 캠프의 <b>🦕 공룡 체험 모드</b> 버튼으로 <b>트리케라톱스가 되어 하루를 살아 볼</b> 수 있어요!</div>' : '<p>다음 미션으로 가 볼까요?</p>') + '<button class="gm-btn gm-go" id="gm-ok">' + (all ? '일지 보기' : '다음 미션') + '</button></div>';
+    var ov = el('div', 'gm-ov'); ov.innerHTML = '<div class="gm-card" style="text-align:center"><h1>🎉 미션 완료!</h1><p class="gm-sub">' + m.title + '</p><p style="font-size:42px;margin:6px 0;color:#f0a81a">★★★</p>' + (all ? '<div class="gm-story"><b>1단계 관찰 탐험을 모두 마쳤어요!</b><br>사진으로 모은 증거가 탐험 일지에 쌓였어요. 일지에서 동물 카드를 눌러 \'확인된 사실\'과 \'추정\'을 비교해 보세요.<br><br>이제 캠프의 <b>🦕 공룡 체험 모드</b> 버튼으로 <b>트리케라톱스가 되어 하루를 살아 볼</b> 수 있고, <b>🔬 관찰 조사</b> 버튼으로 <b>날씨와 장소를 비교하는 3단계</b>에 도전할 수 있어요!</div>' : '<p>다음 미션으로 가 볼까요?</p>') + '<button class="gm-btn gm-go" id="gm-ok">' + (all ? '일지 보기' : '다음 미션') + '</button></div>';
     document.body.appendChild(ov); document.getElementById('gm-ok').onclick = function(){ ov.remove(); renderMission(); if (all) openDex(); };
   }
 
@@ -265,11 +267,12 @@
       (first ? '<div class="gm-story">탐험대원 여러분, 환영해요! 우리는 약 6600만 년 전 <b>백악기</b>의 강가에 도착했어요.<br>사파리 트럭을 몰고 다니며 <b>사진으로 증거</b>를 모아 탐험 일지를 채워 주세요. 동물을 놀라게 하지 말고 조용히 다가가면 더 좋은 사진을 찍을 수 있어요!<br>참, 백악기에는 지금 같은 넓은 풀밭이 없었어요. 초식 공룡은 <b>고사리, 소철</b> 같은 식물을 먹었다고 봐요.</div>' : '') +
       '<h2>탐험 등급</h2><div class="gm-tiers">' + tiers + '</div><h2>이번 등급의 미션</h2><ul class="gm-mlist">' + ml + '</ul>' +
       '<div class="gm-story" style="font-size:13px">조종: 방향키(터치는 왼쪽 화살표) · 사진 찍기: <b>📷 버튼</b>(또는 <b>P</b> 키)을 누르면 <b>사진 모드</b>가 열려요. 트럭이 사라지고 화면이 확대돼요. 방향키나 화면 끌기로 둘러보고, <b>마우스 휠 또는 ＋/－</b>로 확대한 뒤 사진틀 가운데에 동물 전체를 담아 다시 📷를 누르세요. 가까운 동물은 위아래로도 돌려서(↑↓ 또는 화면 끌기) 가운데에 맞춰 보세요. 나가기는 <b>✕</b> 또는 <b>Esc</b>.</div>' +
-      '<div class="gm-foot"><button class="gm-btn gm-go" id="gm-go">' + (S.mi > 0 || Object.keys(S.dex).length ? '탐험 계속하기' : '출발!') + '</button><br><button class="gm-btn gm-small" id="gm-to2">🦕 공룡 체험 모드</button><button class="gm-btn gm-small" id="gm-camp-dex">📖 탐험 일지</button><button class="gm-btn gm-small" id="gm-reset">🔄 처음부터 다시</button></div></div>';
+      '<div class="gm-foot"><button class="gm-btn gm-go" id="gm-go">' + (S.mi > 0 || Object.keys(S.dex).length ? '탐험 계속하기' : '출발!') + '</button><br><button class="gm-btn gm-small" id="gm-to2">🦕 공룡 체험 모드</button><button class="gm-btn gm-small" id="gm-to3">🔬 관찰 조사</button><button class="gm-btn gm-small" id="gm-camp-dex">📖 탐험 일지</button><button class="gm-btn gm-small" id="gm-reset">🔄 처음부터 다시</button></div></div>';
     document.body.appendChild(ov); S.seenIntro = true; save();
     ov.querySelectorAll('.gm-tier').forEach(function(t){ t.onclick = function(){ var k = t.getAttribute('data-t'); if (k !== S.tier){ S.tier = k; S.mi = 0; save(); } ov.remove(); openCamp(false); renderMission(); }; });
     document.getElementById('gm-go').onclick = function(){ ov.remove(); renderMission(); };
     document.getElementById('gm-camp-dex').onclick = function(){ openDex(); };
+    document.getElementById('gm-to3').onclick = function(){ location.href = 'index.html?sp=truck&game=3'; };
     document.getElementById('gm-to2').onclick = function(){ if (S.dex.tri) location.href = 'index.html?sp=tri&game=2'; else toast('먼저 사파리에서 트리케라톱스를 사진으로 찍어야 체험 모드가 열려요!'); };
     document.getElementById('gm-reset').onclick = function(){ if (confirm('모든 사진과 미션 기록이 지워져요. 처음부터 다시 시작할까요?')){ var t = S.tier; S = blank(); S.tier = t; save(); ov.remove(); openCamp(true); renderMission(); } };
   }
@@ -287,6 +290,6 @@
   (function(){ var W = nearbyWorld(); if (W){ W.AMB.big = Math.max(W.AMB.big || 2, 3); W.cam.dist = 9; } document.body.classList.add('full'); window.dispatchEvent(new Event('resize')); })();
   window.__gm = { state:function(){ return S; }, save:save, INFO:INFO, ORDER:ORDER, TIERS:TIERS, openDex:openDex, toast:toast, stars:stars, el:el, nearbyWorld:nearbyWorld };
   renderMission();
-  if (MODE === 2){ var sc2 = document.createElement('script'); sc2.src = 'game2.js'; document.head.appendChild(sc2); }
+  if (MODE === 2 || MODE === 3){ var sc2 = document.createElement('script'); sc2.src = MODE === 2 ? 'game2.js' : 'game3.js'; document.head.appendChild(sc2); }
   else openCamp(!S.seenIntro);
 })();

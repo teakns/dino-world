@@ -1142,7 +1142,7 @@
 
   /* 설정 상자 */
   var envPanel = document.createElement('div'); envPanel.id = 'envPanel';
-  envPanel.innerHTML = '<b>🌤 장소와 날씨</b><div class="chips" id="sceneChips"><button type="button" class="chip" data-scene="plain">범람원</button><button type="button" class="chip" data-scene="coast">해안 삼각주</button></div><div class="chips">' + Object.keys(ENVP).map(function(k){ return '<button type="button" class="chip" data-env="' + k + '">' + ENVP[k].n + '</button>'; }).join('') + '</div><label><input type="checkbox" id="chkAmb"> 🦕 배경 동물 (지나가는 무리, 하늘의 익룡)</label>';
+  envPanel.innerHTML = '<b>🌤 장소와 날씨</b><div class="chips" id="sceneChips"><button type="button" class="chip" data-scene="plain">범람원</button><button type="button" class="chip" data-scene="coast">해안 삼각주</button><button type="button" class="chip" data-scene="swamp">습지숲</button></div><div class="chips">' + Object.keys(ENVP).map(function(k){ return '<button type="button" class="chip" data-env="' + k + '">' + ENVP[k].n + '</button>'; }).join('') + '</div><label><input type="checkbox" id="chkAmb"> 🦕 배경 동물 (지나가는 무리, 하늘의 익룡)</label>';
   stage.appendChild(envPanel);
   Array.prototype.forEach.call(envPanel.querySelectorAll('.chip'), function(c){ c.addEventListener('click', function(){ setEnv(c.getAttribute('data-env')); }); });
   var chkAmb = envPanel.querySelector('#chkAmb'); chkAmb.checked = AMB.on;
@@ -1158,21 +1158,21 @@
   if (SP.hornOnly){ var kbL = document.querySelector('.keys'); if (kbL) kbL.insertAdjacentHTML('beforeend', '<span class="k"><kbd>L</kbd></span><span>전조등 켜기·끄기 (밤·해질녘·비·흐림에는 저절로 켜져요)</span>'); }
 
   /* ---------- 장소 바꾸기: 범람원 / 해안 삼각주 (그림 파일은 고를 때 받아요) ---------- */
-  var SCENEDEF = { plain:{ name:'범람원' }, coast:{ name:'해안 삼각주', file:'world_tex_coast.js', key:'COAST' } }, sceneLoaded = {};
+  var SCENEDEF = { plain:{ name:'범람원' }, coast:{ name:'해안 삼각주', file:'world_tex_coast.js', key:'COAST' }, swamp:{ name:'습지숲', file:'world_tex_swamp.js', key:'SWAMP' } }, sceneLoaded = {};
   function updateSceneChips(){ Array.prototype.forEach.call(document.querySelectorAll('#sceneChips .chip'), function(c){ c.classList.toggle('on', c.getAttribute('data-scene') === curScene); }); }
-  function applyTextures(tex, ringArr, hazeRel){
+  function applyTextures(tex, ringArr, hazeRel, fade){
     if (!texLoaderRef || !domeMat) return;
     function mk(src, repeat){ var t = texLoaderRef.load(src); t.anisotropy = anisoRef; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; return t; }
     ['N', 'E', 'S', 'W'].forEach(function(k){ wallMats[k].uniforms.map.value = mk(tex[k], false); wallMats[k].uniforms.mask.value = mk(tex['m' + k], false); });
     domeMat.uniforms.map.value = mk(tex.sky, false); floorMesh.material.uniforms.map.value = mk(tex.floor, true);
     var n = ringArr.length, rd = new Uint8Array(n * 4); for (var i = 0; i < n; i++){ rd[i * 4] = ringArr[i][0]; rd[i * 4 + 1] = ringArr[i][1]; rd[i * 4 + 2] = ringArr[i][2]; rd[i * 4 + 3] = 255; }
     var rt = new THREE.DataTexture(rd, n, 1, THREE.RGBAFormat); rt.magFilter = rt.minFilter = THREE.LinearFilter; rt.wrapS = THREE.RepeatWrapping; rt.generateMipmaps = false; rt.needsUpdate = true; domeMat.uniforms.ring.value = rt;
-    sceneHaze = hazeRel;
+    sceneHaze = hazeRel; var fd = fade || [120, 380]; if (floorMesh.material.uniforms.fade) floorMesh.material.uniforms.fade.value.set(fd[0], fd[1]);
   }
   function setScene(key, quiet){
     if (!SCENEDEF[key]) return; curScene = key; try { localStorage.setItem('dinoScene', key); } catch (err) {} updateSceneChips();
     if (key === 'plain'){ applyTextures(window.TEX, window.RING, [1, 1, 1]); if (!quiet) envToast('장소: ' + SCENEDEF[key].name); return; }
-    function go(){ var S = window['SCENE_' + SCENEDEF[key].key]; applyTextures(window['TEX_' + SCENEDEF[key].key], window['RING_' + SCENEDEF[key].key], [S.haze[0] / 0.86, S.haze[1] / 0.78, S.haze[2] / 0.66]); if (!quiet) envToast('장소: ' + SCENEDEF[key].name); }
+    function go(){ var S = window['SCENE_' + SCENEDEF[key].key]; applyTextures(window['TEX_' + SCENEDEF[key].key], window['RING_' + SCENEDEF[key].key], [S.haze[0] / 0.86, S.haze[1] / 0.78, S.haze[2] / 0.66], S.fade); if (!quiet) envToast('장소: ' + SCENEDEF[key].name); }
     if (sceneLoaded[key]){ go(); return; }
     envToast('풍경을 불러오는 중…');
     var sc = document.createElement('script'); sc.src = SCENEDEF[key].file;
@@ -1226,7 +1226,7 @@
   }
 
   /* 배경 동물: 영상은 화면이 다 열린 뒤에 천천히 받아요 */
-  window.__GAME_MODE = /[?&]game=[12]/.test(location.search);                              // 게임 모드: 모든 동물을 보여 줘요
+  window.__GAME_MODE = /[?&]game=[123]/.test(location.search);                              // 게임 모드: 모든 동물을 보여 줘요
   var IS_TOUCH_AMB = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || /[?&]touch=1/.test(location.search);
 
   /* ---------- 식물: 고사리와 속새 덤불 (백악기에는 지금 같은 풀밭이 없었어요) ---------- */
@@ -1375,7 +1375,7 @@
     plantFrame(W, H, fx, fz);
     if (window.__gameFrame) window.__gameFrame(dt, W, H, fx, fz, rx, rz);
   }
-  window.__world = { AMB: AMB, cam: cam, camera: camera, st: st, SPECIES: SPECIES, scene: function(){ return scene; }, ENVU: ENVU, collide: function(){ return COLLSTATE; }, COLL: function(){ return COLL; }, proj: proj, spawn: function(d){ return ambMake(d, AMB.list.length); }, shadow: function(){ return shadowGroup; }, plants: PLANTS, env: function(){ return envKey; }, setEnv: function(k){ setEnv(k); } };
+  window.__world = { env: function(){ return envKey; }, place: function(){ return curScene; }, sceneKeys: function(){ return Object.keys(SCENEDEF); }, envKeys: function(){ return Object.keys(ENVP); }, setScene: setScene, AMB: AMB, cam: cam, camera: camera, st: st, SPECIES: SPECIES, scene: function(){ return scene; }, ENVU: ENVU, collide: function(){ return COLLSTATE; }, COLL: function(){ return COLL; }, proj: proj, spawn: function(d){ return ambMake(d, AMB.list.length); }, shadow: function(){ return shadowGroup; }, plants: PLANTS, env: function(){ return envKey; }, setEnv: function(k){ setEnv(k); } };
   if (window.__GAME_MODE){ var gsc = document.createElement('script'); gsc.src = 'game.js'; document.head.appendChild(gsc); }
   window.__env = { AMB: AMB, set: setEnv, list: function(){ return AMB.list; } };
 
