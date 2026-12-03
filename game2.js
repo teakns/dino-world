@@ -55,9 +55,9 @@
   /* ---------- 캠프 ---------- */
   function openCamp(first){
     var ov = el('div', 'gm-ov'), s = S(); s.s2 = s.s2 || {};
-    if (!s.dex.tri){
+    if (false){
       ov.innerHTML = '<div class="gm-card"><h1>🦕 트리케라톱스의 하루</h1><p class="gm-sub">2단계 · 공룡 체험</p><div class="gm-story">이 모드는 <b>사파리에서 트리케라톱스를 사진으로 찍으면</b> 열려요. 먼저 사파리로 가서 트리케라톱스를 찾아 사진을 찍어 보세요!</div><div style="text-align:center"><button class="gm-btn gm-go" id="g2-to1">🚙 사파리로 가기</button></div></div>';
-      document.body.appendChild(ov); $('g2-to1').onclick = function(){ location.href = 'index.html?sp=truck&game=1'; }; return;
+      document.body.appendChild(ov); $('g2-to1').onclick = function(){ location.href = 'world.html?sp=truck&game=1'; }; return;
     }
     var tiers = ''; Object.keys(TIERS).forEach(function(k){ var t = TIERS[k], d = s.s2[k] && s.s2[k].done; var desc = k === 'easy' ? '화살표가 늘 길을 알려 줘요. 시간이 짧아요.' : k === 'mid' ? '가까이 가면 화살표가 나타나요.' : '화살표 없이 단서만 줘요. 시간이 길어요.'; tiers += '<div class="gm-tier ' + (s.tier === k ? 'on' : '') + '" data-t="' + k + '"><b>' + t.icon + ' ' + t.label + ' <small>(' + t.grade + ')</small>' + (d ? ' ✅' : '') + '</b><span>' + desc + '</span></div>'; });
     var tl = PHASES.map(function(p, i){ return '<li>' + p.icon + ' <b>' + p.name + '</b> · ' + p.task + '</li>'; }).join('');
@@ -65,13 +65,15 @@
       (first ? '<div class="gm-story">이번에는 사파리 트럭에서 내려, <b>트리케라톱스가 되어 하루</b>를 살아 볼 거예요. 아침에는 식물을 먹고, 낮에는 물을 마시고, 오후에는 무리와 이동하고, 저녁에는 멀리 나타난 티라노사우루스를 조심해야 해요.<br>이 게임에서는 <b>아무도 다치지 않아요.</b> 힘을 합치면 위험은 지나가요!</div>' : '') +
       '<h2>탐험 등급</h2><div class="gm-tiers">' + tiers + '</div><h2>오늘의 하루</h2><ul class="gm-mlist">' + tl + '</ul>' +
       '<div class="gm-story" style="font-size:13px">조종: 방향키(터치는 왼쪽 화살표) · 먹기·마시기: <b>E 키를 꾹</b>(터치는 먹기 버튼 꾹) · 신호 보내기: <b>R 키</b>(터치는 울음 버튼) · 시점 돌리기: 마우스로 끌기</div>' +
-      '<div class="gm-foot"><button class="gm-btn gm-go" id="g2-go">하루 시작!</button><br><button class="gm-btn gm-small" id="g2-to1b">🚙 사파리로</button><button class="gm-btn gm-small" id="g2-dex">📖 탐험 일지</button><button class="gm-btn gm-small" id="g2-to3">🔬 관찰 조사</button></div></div>';
+      '<div class="gm-foot"><button class="gm-btn gm-go" id="g2-go">하루 시작!</button><br><button class="gm-btn gm-small" id="g2-home">🏠 본부</button><button class="gm-btn gm-small" id="g2-to1b">🚙 사파리로</button><button class="gm-btn gm-small" id="g2-dex">📖 탐험 일지</button><button class="gm-btn gm-small" id="g2-to3">🔬 관찰 조사</button><button class="gm-btn gm-small" id="g2-to4">🕵 흔적 탐정</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelectorAll('.gm-tier').forEach(function(t){ t.onclick = function(){ S().tier = t.getAttribute('data-t'); G.save(); ov.remove(); openCamp(false); }; });
     $('g2-go').onclick = function(){ ov.remove(); startDay(); };
-    $('g2-to1b').onclick = function(){ location.href = 'index.html?sp=truck&game=1'; };
+    $('g2-to1b').onclick = function(){ location.href = 'world.html?sp=truck&game=1'; };
     $('g2-dex').onclick = function(){ G.openDex(); };
-    $('g2-to3').onclick = function(){ location.href = 'index.html?sp=truck&game=3'; };
+    $('g2-to3').onclick = function(){ location.href = 'world.html?sp=truck&game=3'; };
+    $('g2-to4').onclick = function(){ location.href = 'world.html?sp=truck&game=4'; };
+    $('g2-home').onclick = function(){ location.href = 'index.html'; };
   }
   $('g2-b-camp').onclick = function(){ if (!document.querySelector('.gm-ov')) openCamp(false); };
 
@@ -124,7 +126,7 @@
       '<button class="gm-btn gm-go" id="g2-again">다시 하기</button><br><button class="gm-btn gm-small" id="g2-safari">🚙 사파리로 돌아가기</button><button class="gm-btn gm-small" id="g2-dex2">📖 탐험 일지</button></div>';
     document.body.appendChild(ov);
     $('g2-again').onclick = function(){ ov.remove(); cleanup(); try { W.setEnv('day'); } catch (e) {} openCamp(false); };
-    $('g2-safari').onclick = function(){ try { W.setEnv('day'); } catch (e) {} location.href = 'index.html?sp=truck&game=1'; };
+    $('g2-safari').onclick = function(){ try { W.setEnv('day'); } catch (e) {} location.href = 'world.html?sp=truck&game=1'; };
     $('g2-dex2').onclick = function(){ G.openDex(); };
   }
   function cleanup(){ resetWater(); if (!run) return; run.herd.forEach(function(a){ a.hidden = true; }); if (run.trex) run.trex.hidden = true; PLANTS_RESET(); run = null; hud.style.display = 'none'; arrow.style.display = 'none'; }

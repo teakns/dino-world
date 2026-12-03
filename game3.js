@@ -82,8 +82,8 @@
   }
   hud.querySelectorAll('[data-env]').forEach(function(b){ b.onclick = function(){ try { W.setEnv(b.getAttribute('data-env')); } catch (e) {} renderHud(); }; });
   $('g3-plain').title = '범람원으로'; $('g3-coast').title = '해안 삼각주로';
-  $('g3-plain').onclick = function(){ location.href = 'index.html?sp=truck&game=3&scene=' + plainKey(); };
-  $('g3-coast').onclick = function(){ location.href = 'index.html?sp=truck&game=3&scene=' + coastKey(); };
+  $('g3-plain').onclick = function(){ location.href = 'world.html?sp=truck&game=3&scene=' + plainKey(); };
+  $('g3-coast').onclick = function(){ location.href = 'world.html?sp=truck&game=3&scene=' + coastKey(); };
   $('g3-camp').onclick = function(){ if (!document.querySelector('.gm-ov')) openCamp(false); };
   $('g3-rep').onclick = function(){ if (!document.querySelector('.gm-ov')) openReport(); };
 
@@ -102,12 +102,12 @@
   }
 
   /* ---------- 캠프 ---------- */
-  function cleared(){ var s = S(); return ['easy', 'mid', 'hard'].some(function(t){ return [0, 1, 2].every(function(i){ return s.done.indexOf(t + i) >= 0; }); }); }
+  function cleared(){ return true; }
   function openCamp(first){
     var ov = el('div', 'gm-ov'), a = st3();
     if (!cleared()){
       ov.innerHTML = '<div class="gm-card"><h1>🔬 관찰 조사</h1><p class="gm-sub">3단계</p><div class="gm-story">이 단계는 <b>1단계 사파리 미션을 한 등급이라도 모두 마치면</b> 열려요. 먼저 사파리에서 사진 미션 3개를 해결해 보세요!</div><div style="text-align:center"><button class="gm-btn gm-go" id="g3-to1">🚙 1단계로 가기</button></div></div>';
-      document.body.appendChild(ov); $('g3-to1').onclick = function(){ location.href = 'index.html?sp=truck&game=1'; }; return;
+      document.body.appendChild(ov); $('g3-to1').onclick = function(){ location.href = 'world.html?sp=truck&game=1'; }; return;
     }
     var tiers = ''; Object.keys(TIERS).forEach(function(k){ var t = TIERS[k]; tiers += '<div class="gm-tier ' + (a.tier === k ? 'on' : '') + '" data-t="' + k + '"><b>' + t.icon + ' ' + t.label + ' <small>(' + t.grade + ')</small></b><span>' + T3[k].desc + '</span></div>'; });
     var li = tasks().map(function(t){ var ok = t.now >= t.need; return '<li>' + (ok ? '✅' : '⬜') + ' ' + t.icon + ' ' + t.text + '</li>'; }).join('');
@@ -115,12 +115,14 @@
       (first ? '<div class="gm-story">탐험대가 <b>조사단</b>이 되었어요! 날씨가 달라지면, 장소가 달라지면 어떤 동물을 만날까요? 그리고 <b>조용히 다가가면</b> 사진이 더 잘 나올까요?<br>직접 사진으로 <b>증거를 모으고</b>, 마지막에 <b>두 장소를 비교하는 보고서</b>를 써 보세요.<br><small>※ 이 게임의 비·밤 모습은 상상으로 꾸민 것이고, 실제 공룡이 날씨에 어떻게 행동했는지는 대부분 추정이에요.</small></div>' : '') +
       '<h2>탐험 등급</h2><div class="gm-tiers">' + tiers + '</div><h2>조사 할 일</h2><ul class="gm-mlist" style="list-style:none;padding-left:4px">' + li + '</ul>' +
       '<div class="gm-story" style="font-size:13px">📷 사진은 <b>P 키</b>나 📷 단추로 찍어요. 위쪽 단추로 <b>날씨(☀🌧🌙)</b>와 <b>장소(🏞🌊)</b>를 바꿀 수 있어요. 🔊 소리 게이지는 트럭이 달리면 올라가고, 멈추면 천천히 내려가요.</div>' +
-      '<div class="gm-foot"><button class="gm-btn gm-go" id="g3-go">조사 시작!</button><br><button class="gm-btn gm-small" id="g3-to1b">🚙 1단계 캠프</button><button class="gm-btn gm-small" id="g3-to2">🦕 체험 모드</button><button class="gm-btn gm-small" id="g3-dex">📖 탐험 일지</button></div></div>';
+      '<div class="gm-foot"><button class="gm-btn gm-go" id="g3-go">조사 시작!</button><br><button class="gm-btn gm-small" id="g3-home">🏠 본부</button><button class="gm-btn gm-small" id="g3-to1b">🚙 1단계 캠프</button><button class="gm-btn gm-small" id="g3-to2">🦕 체험 모드</button><button class="gm-btn gm-small" id="g3-to4">🕵 흔적 탐정</button><button class="gm-btn gm-small" id="g3-dex">📖 탐험 일지</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelectorAll('.gm-tier').forEach(function(t){ t.onclick = function(){ st3().tier = t.getAttribute('data-t'); G.save(); ov.remove(); openCamp(false); }; });
     $('g3-go').onclick = function(){ ov.remove(); hud.style.display = 'block'; renderHud(); };
-    $('g3-to1b').onclick = function(){ location.href = 'index.html?sp=truck&game=1'; };
-    $('g3-to2').onclick = function(){ location.href = 'index.html?sp=tri&game=2'; };
+    $('g3-home').onclick = function(){ location.href = 'index.html'; };
+    $('g3-to1b').onclick = function(){ location.href = 'world.html?sp=truck&game=1'; };
+    $('g3-to2').onclick = function(){ location.href = 'world.html?sp=tri&game=2'; };
+    $('g3-to4').onclick = function(){ location.href = 'world.html?sp=truck&game=4'; };
     $('g3-dex').onclick = function(){ G.openDex(); };
   }
 
@@ -149,7 +151,7 @@
     var o = el('div', 'gm-ov'); o.innerHTML = '<div class="gm-card" style="text-align:center;max-width:min(600px,94vw)"><h1>🎉 관찰 조사 완료!</h1><p class="gm-sub">3단계 · 날씨와 장소 비교</p><p style="font-size:42px;margin:4px 0;color:#f0a81a">★★★</p>' +
       '<div class="gm-story" style="text-align:left"><b>✅ 내가 확인한 것</b><br>내가 찍은 사진과 기록으로 두 장소를 비교했어요. 조용히 다가가는 법도 익혔어요.<br><br><b>❓ 아직 모르는 것</b><br>이 게임의 날씨와 밤 모습은 상상으로 꾸민 거예요. 실제 공룡이 비 오는 날이나 밤에 어떻게 행동했는지는 화석만으로는 알기 어려워서 대부분 <b>추정</b>이에요. 그래서 과학자들은 여러 증거를 모아 조심스럽게 비교해요.</div>' +
       '<button class="gm-btn gm-go" id="g3-ok">계속 조사하기</button><br><button class="gm-btn gm-small" id="g3-d">📖 탐험 일지</button><button class="gm-btn gm-small" id="g3-t">🦕 체험 모드</button></div>';
-    document.body.appendChild(o); $('g3-ok').onclick = function(){ o.remove(); }; $('g3-d').onclick = function(){ G.openDex(); }; $('g3-t').onclick = function(){ location.href = 'index.html?sp=tri&game=2'; };
+    document.body.appendChild(o); $('g3-ok').onclick = function(){ o.remove(); }; $('g3-d').onclick = function(){ G.openDex(); }; $('g3-t').onclick = function(){ location.href = 'world.html?sp=tri&game=2'; };
   }
 
   window.__gm3 = { onShot:onShot, tasks:tasks, noise:function(){ return { noise:noise, recent:recent }; }, report:openReport, camp:openCamp, tier:tier };
